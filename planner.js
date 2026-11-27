@@ -171,6 +171,10 @@ window.VBPlanner = (function () {
         return;
       }
       if (r.status === 'gepland') return toonGepland(r.gepland, false);
+      if (r.status === 'uit') {
+        return bericht('Onboarding en training', '<p>Noah van Virtualbite neemt contact met je op om de onboarding en training in te ' +
+          'plannen.</p>');
+      }
       if (r.status === 'geen_tijden' || r.status === 'verlopen') {
         return bericht('Er zijn geen tijden meer beschikbaar', '<p>Neem contact op met Dimitri, dan plannen we samen.</p>');
       }

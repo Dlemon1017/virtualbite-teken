@@ -276,7 +276,7 @@ window.VBTekenen = (function () {
         vak.hidden = false;
         return;
       }
-      if (r.status === 'getekend') return toonBedankt(r.plan_link);
+      if (r.status === 'getekend') return toonBedankt();
       toonStatus(r.status);
     }).catch(function (e) {
       knop.disabled = false; knop.textContent = oud;
@@ -300,16 +300,14 @@ window.VBTekenen = (function () {
     }).catch(function (e) { knop.disabled = false; knop.textContent = oud; toonFout(e.message); });
   }
 
-  function toonBedankt(planLink) {
+  function toonBedankt() {
     var g = gegevens || {};
     bericht('Bedankt, ' + (g.voornaam || '') + '!', 'Je overeenkomst is getekend. Binnen een paar minuten krijg je alles per ' +
       'mail: de getekende overeenkomst, "Zo werkt het", de Algemene Partnervoorwaarden' +
       (g.tb ? ' en het ondertekende registratieformulier van Thuisbezorgd. Wij melden je aan bij Thuisbezorgd en nemen' :
         '. Wij nemen') + ' contact met je op over de start.');
-    if (planLink) {
-      $('inhoud').querySelector('.afronden').insertAdjacentHTML('beforeend', '<p>Kies nu meteen wanneer we je onboarding en ' +
-        'training doen.</p><a class="knop hoofd klaar knop-link" href="' + esc(planLink) + '">Plan je onboarding en training</a>');
-    }
+    $('inhoud').querySelector('.afronden').insertAdjacentHTML('beforeend', '<p>Noah van Virtualbite neemt contact met je op om de ' +
+      'onboarding en training in te plannen.</p>');
   }
 
   function toonStatus(status) {
