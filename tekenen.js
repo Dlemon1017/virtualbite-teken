@@ -174,6 +174,37 @@ window.VBTekenen = (function () {
     setTimeout(function () { m.className = ''; }, 6000);
   }
 
+  // ---------- Bestaande partner: gegevens ter controle, opmerking, IBAN ----------
+  function gegevensHtml(g) {
+    if (!g.bestaand) return '';
+    return '<section class="kaart" id="gegevens"><h2>Kloppen je gegevens?</h2><dl>' + (g.gegevens || []).map(function (r) {
+      return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>';
+    }).join('') + '</dl><div id="opmerkingBlok"><label for="t-opmerking">Klopt er iets niet? <span class="klein">(optioneel)</span></label>' +
+      '<textarea id="t-opmerking" maxlength="1000" placeholder="Bijv. Het telefoonnummer is gewijzigd in …"></textarea>' +
+      '<button type="button" class="klein-knop mt" data-actie="opmerking">Opmerking versturen</button></div></section>';
+  }
+
+  function stuurOpmerking(knop) {
+    var tekst = $('t-opmerking').value.trim();
+    if (!tekst) { toonFout('Typ eerst je opmerking.'); return; }
+    var oud = knop.textContent;
+    knop.disabled = true;
+    knop.textContent = 'Versturen…';
+    api('teken_opmerking', { tekst: tekst }).then(function (r) {
+      if (r.status !== 'ontvangen') return toonStatus(r.status);
+      $('opmerkingBlok').innerHTML = '<div class="melding-blok mb-info" role="status">Bedankt, je opmerking is verstuurd. Moet er iets ' +
+        'worden aangepast? Wacht dan met tekenen: je krijgt een nieuwe link zodra het klopt.</div>';
+    }).catch(function (e) { knop.disabled = false; knop.textContent = oud; toonFout(e.message); });
+  }
+
+  function ibanHtml(g) {
+    if (!g.bestaand) return '';
+    return '<label for="t-iban">IBAN voor de uitbetaling</label><input id="t-iban" autocomplete="off" autocapitalize="characters" ' +
+      'spellcheck="false" placeholder="Bijv. NL91 ABNA 0417 1643 00"><div class="fout" id="t-iban-fout"></div>' +
+      '<label for="t-houder">Naam rekeninghouder (zoals op de bankpas)</label><input id="t-houder" autocomplete="off" ' +
+      'placeholder="Bijv. Pizzeria Roma B.V.">';
+  }
+
   // ---------- Schermen ----------
   function toonPagina() {
     var g = gegevens;
@@ -184,11 +215,14 @@ window.VBTekenen = (function () {
     ];
     // De partner ondertekent ook het TB-formulier (besluit 29-10-2026); tekst van de server (TEKEN_VINKJE_TB).
     if (g.tb) vinkjes.push(['tb', g.vinkje_tb || 'Ik heb het registratieformulier van Thuisbezorgd gecontroleerd en onderteken het.']);
+    var intro = g.bestaand ? ', je bent al live met ' + esc(merk.naam || 'ons') + '. We leggen de afspraken nu ook vast. Controleer eerst je ' +
+      'gegevens en lees de overeenkomst rustig door; "Zo werkt het" zet de belangrijkste afspraken op een rij. Klopt alles? Dan teken je ' +
+      'onderaan. Dat duurt een paar minuten.' : ', je overeenkomst staat klaar. Lees hem rustig door; "Zo werkt het" zet de ' +
+      'belangrijkste afspraken op een rij. Klopt alles? Dan teken je onderaan. Dat duurt een paar minuten.';
     zet('<div class="merk-blok">' + (merk.logo ? '<img src="merken/' + esc(merk.logo) + '" alt="' + esc(merk.naam) + '">' : '') +
       '<div><h1>Je overeenkomst voor ' + esc(merk.naam || 'Virtualbite') + '</h1></div></div>' +
-      '<p>Hoi ' + esc(g.voornaam || '') + ', je overeenkomst staat klaar. Lees hem rustig door; "Zo werkt het" zet de ' +
-      'belangrijkste afspraken op een rij. Klopt alles? Dan teken je onderaan. Dat duurt een paar minuten.</p>' +
-      '<button type="button" class="knop licht" data-actie="naar-tekenen">Naar tekenen</button>' +
+      '<p>Hoi ' + esc(g.voornaam || '') + intro + '</p>' +
+      '<button type="button" class="knop licht" data-actie="naar-tekenen">Naar tekenen</button>' + gegevensHtml(g) +
 
       '<section class="kaart lees"><h2>1. Partnerovereenkomst</h2><div class="lees-doc">' + g.overeenkomst_html + '</div>' +
       '<button type="button" class="klein-knop mt" data-pdf="overeenkomst">Download als PDF</button></section>' +
@@ -202,7 +236,7 @@ window.VBTekenen = (function () {
 
       '<section class="kaart" id="tekenen"><h2>3. Tekenen</h2>' +
       '<label for="t-naam">Je naam</label><input id="t-naam" autocomplete="off" autocapitalize="words" value="' + esc(g.naam) + '">' +
-      '<label for="t-functie">Functie</label><input id="t-functie" autocomplete="organization-title" value="' + esc(g.functie) + '">' +
+      '<label for="t-functie">Functie</label><input id="t-functie" autocomplete="organization-title" value="' + esc(g.functie) + '">' + ibanHtml(g) +
       vinkjes.map(function (v) {
         return '<label class="vink-regel"><input type="checkbox" data-vink="' + v[0] + '"> <span>' + esc(v[1]) +
           (v[0] === 'tb' ? ' <button type="button" class="info" data-uitlegtb aria-label="Uitleg bij het registratieformulier" ' +
@@ -235,6 +269,8 @@ window.VBTekenen = (function () {
     if (!alleVinkjes) f.push('Vink alle vakjes aan.');
     if (!$('t-naam').value.trim()) f.push('Vul je naam in.');
     if (!$('t-functie').value.trim()) f.push('Vul je functie in.');
+    if ($('t-iban') && ibanFout($('t-iban').value)) f.push(ibanFout($('t-iban').value));
+    if ($('t-houder') && !$('t-houder').value.trim()) f.push('Vul de naam van de rekeninghouder in.');
     if (!pad || pad.leeg()) f.push('Zet je handtekening.');
     return f;
   }
@@ -266,6 +302,7 @@ window.VBTekenen = (function () {
     var vinkjes = {};
     document.querySelectorAll('[data-vink]').forEach(function (x) { vinkjes[x.getAttribute('data-vink')] = vinkTijd[x.getAttribute('data-vink')]; });
     api('teken_teken', {
+      iban: $('t-iban') ? $('t-iban').value : undefined, iban_houder: $('t-houder') ? $('t-houder').value : undefined,
       naam: $('t-naam').value, functie: $('t-functie').value, vinkjes: vinkjes, handtekening: pad.png(),
       ip: ip, user_agent: navigator.userAgent
     }).then(function (r) {
@@ -302,6 +339,12 @@ window.VBTekenen = (function () {
 
   function toonBedankt() {
     var g = gegevens || {};
+    if (g.bestaand) { // al live: niets over aanmelden, start of onboarding
+      bericht('Bedankt, ' + (g.voornaam || '') + '!', 'Je overeenkomst is getekend. Binnen een paar minuten krijg je alles per mail: de ' +
+        'getekende overeenkomst, "Zo werkt het"' + (g.tb ? ', de Algemene Partnervoorwaarden en het ondertekende registratieformulier van ' +
+        'Thuisbezorgd' : ' en de Algemene Partnervoorwaarden') + '. Je hoeft verder niets te doen.');
+      return;
+    }
     bericht('Bedankt, ' + (g.voornaam || '') + '!', 'Je overeenkomst is getekend. Binnen een paar minuten krijg je alles per ' +
       'mail: de getekende overeenkomst, "Zo werkt het", de Algemene Partnervoorwaarden' +
       (g.tb ? ' en het ondertekende registratieformulier van Thuisbezorgd. Wij melden je aan bij Thuisbezorgd en nemen' :
@@ -342,14 +385,22 @@ window.VBTekenen = (function () {
       if (actie === 'naar-tekenen') $('tekenen').scrollIntoView({ behavior: 'smooth', block: 'start' });
       else if (actie === 'opnieuw') { pad.wis(); werkKnopBij(); }
       else if (actie === 'tekenen') tekenen(knop);
+      else if (actie === 'opmerking') stuurOpmerking(knop);
       else if (actie === 'nieuwe-link') nieuweLink(knop);
     });
     inhoud.addEventListener('change', function (e) {
       var v = e.target.getAttribute && e.target.getAttribute('data-vink');
       if (v) vinkTijd[v] = e.target.checked ? new Date().toISOString() : '';
+      if (e.target.id === 't-iban' && e.target.value.trim()) { // netjes in groepjes van 4, of een melding
+        $('t-iban-fout').textContent = ibanFout(e.target.value);
+        if (normaliseerIban(e.target.value)) e.target.value = normaliseerIban(e.target.value);
+      }
       werkKnopBij();
     });
-    inhoud.addEventListener('input', werkKnopBij);
+    inhoud.addEventListener('input', function (e) {
+      if (e.target.id === 't-iban' && !ibanFout(e.target.value)) $('t-iban-fout').textContent = '';
+      werkKnopBij();
+    });
   }
 
   function haalIp() { // IP-adres zoals de browser het meldt (audit); lukt het niet, dan "niet beschikbaar"
