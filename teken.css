@@ -71,3 +71,14 @@
 .aanpassing-toelichting { white-space: pre-line; font-weight: 600; }
 .veld.aanpassen, .tussenkop.aanpassen { border-left: 3px solid #e0a800; padding-left: 10px; margin-left: -13px; }
 .kaart.aanpassen { box-shadow: inset 3px 0 0 #e0a800; }
+
+/* Inzagepagina (#i=): alleen meelezen. Pagina's zijn afbeeldingen (canvas); niets te selecteren, slepen of printen. */
+body.inzage, body.inzage * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.inzage #inhoud { max-width: 860px; }
+.inzage-balk { position: sticky; top: 0; z-index: 5; margin: 0 -16px 16px; padding: 10px 16px; text-align: center; font-weight: 600;
+  font-size: 14px; background: var(--geel-bg); color: var(--geel); border-bottom: 1px solid var(--lijn); }
+.inzage-pagina { position: relative; margin: 0 0 14px; background: #fff; border: 1px solid var(--lijn); aspect-ratio: 595 / 842; }
+.inzage-pagina canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.inzage-pagina p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 16px;
+  text-align: center; color: #6e7781; font-size: 14px; }
+@media print { body.inzage { display: none !important; } }

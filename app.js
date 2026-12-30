@@ -297,6 +297,12 @@
       window.VBTekenen.start(t ? decodeURIComponent(t) : '');
       return;
     }
+    var iz = (/[#&]i=([^&]+)/.exec(location.hash) || [])[1];
+    if (/[#&]i=/.test(location.hash)) { // inzagelink: alleen meelezen (inzage.js)
+      document.title = 'Virtualbite – inzage';
+      window.VBInzage.start(iz ? decodeURIComponent(iz) : '');
+      return;
+    }
     if (!token) {
       toonBericht('Deze link werkt niet', 'Open de link uit de mail of het WhatsApp-bericht van Virtualbite.');
       return;
