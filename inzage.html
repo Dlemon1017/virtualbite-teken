@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MqndcsI6iCcuRPgT+dTnLAGIIwkYleVkDFyNFUOh+ZI=' 'sha256-xjOxm52hVEDUV8nfwI1LblDkMScj1yR4uujmeJenJpw='; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MqndcsI6iCcuRPgT+dTnLAGIIwkYleVkDFyNFUOh+ZI=' 'sha256-Yj8a0QOYo+20pp0pvS3Ciej3izV0uowUBGXQ9caLKBA='; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Virtualbite – inzage</title>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -37,8 +37,8 @@ window.VB_CONFIG = {
     });
   }
 
-  function post(verzoek) {
-    var afbreken = typeof AbortController === 'function' ? new AbortController() : null;
+  function post(verzoek, afbreken) {
+    if (!afbreken && typeof AbortController === 'function') afbreken = new AbortController();
     var t = afbreken ? setTimeout(function () { afbreken.abort(); }, 30000) : null;
     return fetch(window.VB_CONFIG.api, {
       method: 'POST', credentials: 'omit', redirect: 'follow', signal: afbreken ? afbreken.signal : undefined,
@@ -135,13 +135,18 @@ window.VB_CONFIG = {
     }, function () { nrs.forEach(mislukt); });
   }
 
-  /** De eerste die lukt telt: Google doet over hetzelfde verzoek soms 1 en soms 3 seconden. */
-  function snelste(maak) {
+  /** Drie keer hetzelfde verzoek, de eerste die lukt telt en de rest wordt afgebroken: Google doet er soms 1 en soms 3 seconden over. */
+  function snelste(verzoek) {
     return new Promise(function (goed, mis) {
       var fouten = 0;
-      var fout = function (e) { if (++fouten === 2) maak().then(goed, function () { mis(e); }); }; // allebei mis: nog één keer
-      maak().then(goed, fout);
-      maak().then(goed, fout);
+      var stoppers = [];
+      for (var i = 0; i < 3; i++) stoppers.push(typeof AbortController === 'function' ? new AbortController() : null);
+      stoppers.forEach(function (stop) {
+        post(verzoek, stop).then(function (r) {
+          goed(r);
+          stoppers.forEach(function (x) { if (x && x !== stop) x.abort(); });
+        }, function (e) { if (++fouten === 3) post(verzoek).then(goed, function () { mis(e); }); }); // alle drie mis: nog één keer
+      });
     });
   }
 
@@ -155,7 +160,7 @@ window.VB_CONFIG = {
     if (!m) return;
     token = decodeURIComponent(m[1]);
     keer = String(Date.now()) + Math.random().toString(36).slice(2);
-    eerste = snelste(function () { return post({ actie: 'inzage_start', token: token }); });
+    eerste = snelste({ actie: 'inzage_start', token: token });
     api('inzage_paginas', { nrs: [], keer: keer }).catch(function () { /* de volgende verzoeken registreren ook */ });
   }
 
@@ -187,8 +192,8 @@ window.VB_CONFIG = {
 })();
 </script>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gedeeld/stijl.css?v=1798682450">
-<link rel="stylesheet" href="teken.css?v=1798682450">
+<link rel="stylesheet" href="gedeeld/stijl.css?v=1798682605">
+<link rel="stylesheet" href="teken.css?v=1798682605">
 </head>
 <body class="inzage">
 <header class="balk"><img src="logo-virtualbite.png" alt="Virtualbite" class="wordmark" height="28"></header>
