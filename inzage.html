@@ -1,10 +1,28 @@
-/*
- * Inzagepagina ("Alleen inzien"), link #i={token}: de overeenkomst, "Zo werkt het" en de Algemene Partnervoorwaarden als
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MqndcsI6iCcuRPgT+dTnLAGIIwkYleVkDFyNFUOh+ZI=' 'sha256-IGWxd5PwFKRyirQrySG+wa3bY0yNfT2Q0DVDTlCZZO4='; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Virtualbite – inzage</title>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<!-- scripts/publiceer-web.sh zet deze scripts in de pagina zelf (met hun hash in de CSP): zo start het ophalen van
+     pagina 1 meteen, zonder op losse bestanden te wachten. -->
+<script>// API van project Virtualbite Contracttool (Apps Script web app). De partnerpagina werkt met het token uit de link.
+window.VB_CONFIG = {
+  api: 'https://script.google.com/macros/s/AKfycbzGAIdEmjBg9-tnD7HZUqLfOCPfPEyh__o7bWRR42voqJcagAObLZys6tzQvGui7dgX/exec'
+};
+</script>
+<script>/*
+ * Inzagepagina ("Alleen inzien", inzage.html), link #i={token}: de overeenkomst, "Zo werkt het" en de Algemene Partnervoorwaarden als
  * afbeeldingen per pagina (door de server gemaakt, met naam en e-mail als watermerk erin). Deze pagina zet er het tijdstip
  * van openen bij (alleen een tekst erover, er wordt niets gewacht). Geen PDF, download, print of tekst om te selecteren. Een schermafdruk is technisch niet te voorkomen;
  * daarvoor is het watermerk.
  */
-window.VBInzage = (function () {
+(function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -47,7 +65,6 @@ window.VBInzage = (function () {
 
   /** Alles wat bewaren, kopiëren of printen start, uit. */
   function blokkeer() {
-    document.body.classList.add('inzage');
     ['contextmenu', 'selectstart', 'copy', 'cut', 'dragstart'].forEach(function (t) {
       document.addEventListener(t, function (e) { e.preventDefault(); }, true);
     });
@@ -137,7 +154,6 @@ window.VBInzage = (function () {
   function haalOp() {
     var m = /[#&]i=([^&]+)/.exec(location.hash);
     if (!m) return;
-    document.documentElement.classList.add('inzage-modus'); // geen laadscherm
     token = decodeURIComponent(m[1]);
     keer = String(Date.now()) + Math.random().toString(36).slice(2);
     eerste = snelste(function () { return post({ actie: 'inzage_start', token: token }); });
@@ -168,5 +184,17 @@ window.VBInzage = (function () {
   }
 
   haalOp();
-  return { start: start };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="gedeeld/stijl.css?v=1798682201">
+<link rel="stylesheet" href="teken.css?v=1798682201">
+</head>
+<body class="inzage">
+<header class="balk"><img src="logo-virtualbite.png" alt="Virtualbite" class="wordmark" height="28"></header>
+<main id="inhoud" aria-live="polite">
+  <div class="inzage-balk" role="note">Inzage — niet bestemd voor verspreiding</div>
+</main>
+</body>
+</html>

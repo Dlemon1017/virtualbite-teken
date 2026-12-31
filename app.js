@@ -298,8 +298,7 @@
       return;
     }
     if (/[#&]i=/.test(location.hash)) { // inzagelink: alleen meelezen (inzage.js)
-      document.title = 'Virtualbite – inzage';
-      window.VBInzage.start();
+      location.replace('inzage.html' + location.hash); // eigen, lichte pagina
       return;
     }
     if (!token) {
