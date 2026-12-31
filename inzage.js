@@ -1,7 +1,7 @@
 /*
  * Inzagepagina ("Alleen inzien"), link #i={token}: de overeenkomst, "Zo werkt het" en de Algemene Partnervoorwaarden als
  * afbeeldingen per pagina (door de server gemaakt, met naam en e-mail als watermerk erin). Deze pagina zet er het tijdstip
- * van openen bij. Geen PDF, download, print of tekst om te selecteren. Een schermafdruk is technisch niet te voorkomen;
+ * van openen bij (alleen een tekst erover, er wordt niets gewacht). Geen PDF, download, print of tekst om te selecteren. Een schermafdruk is technisch niet te voorkomen;
  * daarvoor is het watermerk.
  */
 window.VBInzage = (function () {
@@ -10,6 +10,7 @@ window.VBInzage = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var token = '';
   var info = null;
+  var keer = ''; // één keer openen = één registratie
   var STORING = 'De server reageert even niet. Probeer het zo opnieuw.';
 
   function esc(t) {
@@ -81,21 +82,11 @@ window.VBInzage = (function () {
         vak.textContent = '';
         vak.style.aspectRatio = c.width + ' / ' + c.height;
         vak.appendChild(c);
+        if (window.performance && performance.mark) performance.mark(vak.id); // meten: wanneer stond deze pagina er
         klaar();
       };
       img.onerror = function () { mis(new Error(STORING)); };
       img.src = beeld;
-    });
-  }
-
-  function laadPagina(nr) {
-    var vak = $('iz-' + nr);
-    return api('inzage_pagina', { nr: nr }).then(function (r) {
-      if (!info) return;
-      if (r.status !== 'open') { ongeldig(); return; }
-      return teken(vak, r.beeld);
-    }).catch(function () {
-      if (info && vak) vak.innerHTML = '<p>Deze pagina kon niet worden geladen. Ververs het scherm om het opnieuw te proberen.</p>';
     });
   }
 
@@ -104,31 +95,78 @@ window.VBInzage = (function () {
       '<h1>Lees rustig mee</h1><p class="sub">Voor ' + esc(info.naam) + '. Deze link werkt tot ' + esc(info.verloopt_op) + '.</p>';
     info.titels.forEach(function (t) {
       html += '<section class="inzage-doc"><h2>' + esc(t[1]) + '</h2>' + info.paginas.map(function (doc, nr) {
-        return doc !== t[0] ? '' : '<div class="inzage-pagina" id="iz-' + nr + '" role="img" aria-label="' + esc(t[1]) +
-          ', pagina"><p>Pagina wordt geladen…</p></div>';
+        return doc !== t[0] ? '' : '<div class="inzage-pagina" id="iz-' + nr + '" role="img" aria-label="' + esc(t[1]) + ', pagina"></div>';
       }).join('') + '</section>';
     });
     $('inhoud').innerHTML = html;
     window.scrollTo(0, 0);
-    // Drie tegelijk, op volgorde.
-    var volgende = 0;
-    (function rij() {
-      if (!info || volgende >= info.paginas.length) return;
-      laadPagina(volgende++).then(rij);
-      if (volgende < 3) rij();
-    })();
   }
 
-  function start(t) {
-    token = t;
+  function mislukt(nr) {
+    var vak = $('iz-' + nr);
+    if (info && vak) vak.innerHTML = '<p>Deze pagina kon niet worden geladen. Ververs het scherm om het opnieuw te proberen.</p>';
+  }
+
+  /** Zet de pagina's uit één antwoord op het scherm. */
+  function plaats(nrs, belofte) {
+    return belofte.then(function (r) {
+      if (!info) return;
+      if (r.status !== 'open') { ongeldig(); return; }
+      return Promise.all(nrs.filter(function (nr) { return $('iz-' + nr); }).map(function (nr) {
+        return r.beelden[nr] ? teken($('iz-' + nr), r.beelden[nr]).catch(function () { mislukt(nr); }) : mislukt(nr);
+      }));
+    }, function () { nrs.forEach(mislukt); });
+  }
+
+  /** De eerste die lukt telt: Google doet over hetzelfde verzoek soms 1 en soms 3 seconden. */
+  function snelste(maak) {
+    return new Promise(function (goed, mis) {
+      var fouten = 0;
+      var fout = function (e) { if (++fouten === 2) maak().then(goed, function () { mis(e); }); }; // allebei mis: nog één keer
+      maak().then(goed, fout);
+      maak().then(goed, fout);
+    });
+  }
+
+  /**
+   * Meteen bij het laden van dit script (in de <head>, vóór de rest van de pagina): het scherm met pagina 1 en, tegelijk,
+   * pagina 2 en 3 (dat verzoek registreert ook het openen).
+   */
+  var eerste = null;
+  var tweede = null;
+  function haalOp() {
+    var m = /[#&]i=([^&]+)/.exec(location.hash);
+    if (!m) return;
+    document.documentElement.classList.add('inzage-modus'); // geen laadscherm
+    token = decodeURIComponent(m[1]);
+    keer = String(Date.now()) + Math.random().toString(36).slice(2);
+    eerste = snelste(function () { return post({ actie: 'inzage_start', token: token }); });
+    tweede = api('inzage_paginas', { nrs: [1, 2], keer: keer });
+    tweede.catch(function () { /* wordt in plaats() getoond */ });
+  }
+
+  function start() {
     blokkeer();
-    var keer = String(Date.now()) + Math.random().toString(36).slice(2);
-    api('inzage_start', { keer: keer }).then(function (r) {
+    if (!eerste) { ongeldig(); return; }
+    eerste.then(function (r) {
       if (r.status !== 'open') { ongeldig(); return; }
       info = r;
       toon();
+      return teken($('iz-0'), r.beeld).catch(function () { mislukt(0); }).then(function () {
+        plaats([1, 2], tweede);
+        // De rest terwijl de partner leest: per drie pagina's, twee verzoeken tegelijk, op volgorde.
+        var groepen = [];
+        for (var n = 3; n < info.paginas.length; n += 3) groepen.push([n, n + 1, n + 2].filter(function (x) { return x < info.paginas.length; }));
+        var rij = function () {
+          var nrs = info && groepen.shift();
+          if (nrs) plaats(nrs, api('inzage_paginas', { nrs: nrs, keer: keer })).then(rij);
+        };
+        rij();
+        rij();
+      });
     }).catch(function (e) { bericht('Even geduld', e.message); });
   }
 
+  haalOp();
   return { start: start };
 })();

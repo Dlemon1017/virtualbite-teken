@@ -74,6 +74,7 @@
 
 /* Inzagepagina (#i=): alleen meelezen. Pagina's zijn afbeeldingen (canvas); niets te selecteren, slepen of printen. */
 body.inzage, body.inzage * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.inzage-modus .laadscherm { display: none; } /* pagina 1 staat er meteen */
 body.inzage #inhoud { max-width: 860px; }
 .inzage-balk { position: sticky; top: 0; z-index: 5; margin: 0 -16px 16px; padding: 10px 16px; text-align: center; font-weight: 600;
   font-size: 14px; background: var(--geel-bg); color: var(--geel); border-bottom: 1px solid var(--lijn); }

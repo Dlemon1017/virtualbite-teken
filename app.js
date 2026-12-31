@@ -297,10 +297,9 @@
       window.VBTekenen.start(t ? decodeURIComponent(t) : '');
       return;
     }
-    var iz = (/[#&]i=([^&]+)/.exec(location.hash) || [])[1];
     if (/[#&]i=/.test(location.hash)) { // inzagelink: alleen meelezen (inzage.js)
       document.title = 'Virtualbite – inzage';
-      window.VBInzage.start(iz ? decodeURIComponent(iz) : '');
+      window.VBInzage.start();
       return;
     }
     if (!token) {
