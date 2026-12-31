@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MqndcsI6iCcuRPgT+dTnLAGIIwkYleVkDFyNFUOh+ZI=' 'sha256-IGWxd5PwFKRyirQrySG+wa3bY0yNfT2Q0DVDTlCZZO4='; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MqndcsI6iCcuRPgT+dTnLAGIIwkYleVkDFyNFUOh+ZI=' 'sha256-xjOxm52hVEDUV8nfwI1LblDkMScj1yR4uujmeJenJpw='; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Virtualbite – inzage</title>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -147,18 +147,16 @@ window.VB_CONFIG = {
 
   /**
    * Meteen bij het laden van dit script (in de <head>, vóór de rest van de pagina): het scherm met pagina 1 en, tegelijk,
-   * pagina 2 en 3 (dat verzoek registreert ook het openen).
+   * de registratie van het openen. De andere pagina's pas daarna: op een telefoon delen ze anders de verbinding met pagina 1.
    */
   var eerste = null;
-  var tweede = null;
   function haalOp() {
     var m = /[#&]i=([^&]+)/.exec(location.hash);
     if (!m) return;
     token = decodeURIComponent(m[1]);
     keer = String(Date.now()) + Math.random().toString(36).slice(2);
     eerste = snelste(function () { return post({ actie: 'inzage_start', token: token }); });
-    tweede = api('inzage_paginas', { nrs: [1, 2], keer: keer });
-    tweede.catch(function () { /* wordt in plaats() getoond */ });
+    api('inzage_paginas', { nrs: [], keer: keer }).catch(function () { /* de volgende verzoeken registreren ook */ });
   }
 
   function start() {
@@ -169,14 +167,15 @@ window.VB_CONFIG = {
       info = r;
       toon();
       return teken($('iz-0'), r.beeld).catch(function () { mislukt(0); }).then(function () {
-        plaats([1, 2], tweede);
-        // De rest terwijl de partner leest: per drie pagina's, twee verzoeken tegelijk, op volgorde.
+        // De rest terwijl de partner leest: eerst pagina 2 en 3, dan per drie; drie verzoeken tegelijk, op volgorde.
         var groepen = [];
+        groepen.push([1, 2].filter(function (x) { return x < info.paginas.length; }));
         for (var n = 3; n < info.paginas.length; n += 3) groepen.push([n, n + 1, n + 2].filter(function (x) { return x < info.paginas.length; }));
         var rij = function () {
           var nrs = info && groepen.shift();
           if (nrs) plaats(nrs, api('inzage_paginas', { nrs: nrs, keer: keer })).then(rij);
         };
+        rij();
         rij();
         rij();
       });
@@ -188,8 +187,8 @@ window.VB_CONFIG = {
 })();
 </script>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="gedeeld/stijl.css?v=1798682201">
-<link rel="stylesheet" href="teken.css?v=1798682201">
+<link rel="stylesheet" href="gedeeld/stijl.css?v=1798682450">
+<link rel="stylesheet" href="teken.css?v=1798682450">
 </head>
 <body class="inzage">
 <header class="balk"><img src="logo-virtualbite.png" alt="Virtualbite" class="wordmark" height="28"></header>
